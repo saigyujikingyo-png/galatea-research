@@ -1,0 +1,37 @@
+node_modules/
+dist/
+coverage/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+.env*
+!*.env.example
+*.log
+.agents/
+__pycache__/
+*.pyc
+*.pt
+*.npz
+
+# Local runtime material; keep legitimate source/test fixtures visible.
+*.dpapi
+checkpoint-*.bin
+*.claimed
+memory-key.init-claimed
+/runtime/*
+!/runtime/formal-teaching/
+/runtime/formal-teaching/*
+!/runtime/formal-teaching/launch.mjs
+!/runtime/formal-teaching/supervisor.ps1
+!/runtime/formal-teaching/bootstrap.mjs
+!/runtime/formal-teaching/process.mjs
+!/runtime/formal-teaching/revoke.mjs
+!/runtime/formal-teaching/bindings.mjs
+/vault/
+
+# Private drafts/archives must stay out of GitHub, including private repositories.
+/private/
+/private-research/
+/private-archive/
+/.private/

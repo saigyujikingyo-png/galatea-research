@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite this research checkpoint when using the software."
+type: software
+authors:
+  - name: Kingyo
+title: "Galatea: Dual-Machine Native K/V Memory and Append-Only Ledger Architecture for Embodied Agents"
+version: "v0.1.0-research-20261202"
+date-released: "2026-12-02"
+license: Apache-2.0
+keywords:
+  - native KV cache
+  - agent memory
+  - append-only ledger
+  - causal privacy withdrawal
+  - prefill-decode disaggregation

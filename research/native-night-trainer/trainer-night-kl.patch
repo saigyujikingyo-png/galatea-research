@@ -1,0 +1,143 @@
+--- a/train_chat_qlora_sleep.py
++++ b/train_chat_qlora_sleep.py
+@@ -51,7 +51,21 @@
+     ap.add_argument("--init-adapter", default="", help="experiment 12: start from this saved adapter")
+     ap.add_argument("--lora-dropout", type=float, default=0.0, help="experiment 12: LoRA dropout")
+     ap.add_argument("--neftune-alpha", type=float, default=0.0, help="experiment 12: NEFTune noise while training")
+-    return ap.parse_args()
++    # Opt-in research only. Absence preserves the old Namespace/metrics shape.
++    ap.add_argument("--teacher-kl-recipe", default=None)
++    ap.add_argument("--full-checkpoint-dir", default=None)
++    ap.add_argument("--resume-full-checkpoint", default=None)
++    ap.add_argument("--resume-checkpoint-sha256", default=None)
++    args = ap.parse_args()
++    extra = ("teacher_kl_recipe", "full_checkpoint_dir", "resume_full_checkpoint", "resume_checkpoint_sha256")
++    if args.teacher_kl_recipe is None:
++        if any(getattr(args, k) is not None for k in extra[1:]):
++            ap.error("checkpoint options require --teacher-kl-recipe")
++        for key in extra:
++            delattr(args, key)
++    elif not args.full_checkpoint_dir or bool(args.resume_full_checkpoint) != bool(args.resume_checkpoint_sha256):
++        ap.error("recipe requires checkpoint output and a paired resume path/hash")
++    return args
+ 
+ 
+ class JsonlChat:
+@@ -146,6 +160,12 @@
+ 
+ def main():
+     args = parse_args()
++    night = None
++    recipe = None
++    if getattr(args, "teacher_kl_recipe", None) is not None:
++        import nvfp4_qlora as night_engine
++        from kl_checkpoint import NightTraining, prepare_recipe
++        recipe = prepare_recipe(args.teacher_kl_recipe, args)
+     rank, world = int(os.environ.get("RANK", 0)), int(os.environ.get("WORLD_SIZE", 1))
+     torch.cuda.set_device(int(os.environ.get("LOCAL_RANK", 0)))
+     if world > 1:
+@@ -172,6 +192,8 @@
+     if world > 1:
+         for p in params:
+             dist.broadcast(p.data, src=0)
++    if recipe is not None:
++        night = NightTraining(model, night_engine, recipe, args, rank, world)
+     n_lora = sum(p.numel() for p in params)
+ 
+     train, evals = JsonlChat(args.train_data, tok, args.max_tokens), JsonlChat(args.eval_data, tok, args.max_tokens)
+@@ -207,17 +229,39 @@
+     model.train()
+     torch.cuda.reset_peak_memory_stats()
+     step, epoch, history, t_train = 0, 0, [], time.time()
++    next_offset = 0
++    if night is not None and args.resume_full_checkpoint:
++        restored = night.restore(args.resume_full_checkpoint, args.resume_checkpoint_sha256, opt, sched)
++        step, epoch, next_offset = restored["step"], restored["epoch"], restored["nextOffset"]
++        history = restored["history"]
++        metrics["saves"] = restored["saves"]
++        metrics["eval_loss_before"] = restored["evalLossBefore"]
++        if not (0 <= step <= total and epoch >= 0 and 0 <= next_offset <= (len(train) // per_step) * args.micro_batch
++                and next_offset % args.micro_batch == 0):
++            raise ValueError("CHECKPOINT_DATA_POSITION")
++    run_start_step = step
++
++    def full_save(tag):
++        return night.save(args.full_checkpoint_dir, tag, opt, sched, {
++            "step": step, "epoch": epoch, "nextOffset": next_offset, "history": history,
++            "saves": metrics["saves"], "evalLossBefore": metrics["eval_loss_before"],
++        })
+     while step < total:
+         perm = list(range(len(train)))
+         if not args.sequential:
+             random.Random(args.seed + epoch).shuffle(perm)
+         shard = perm[rank::world]
+-        for s0 in range(0, len(shard) - args.micro_batch + 1, args.micro_batch):
++        # Same floor number of full batches on every rank in the opt-in path.
++        stop = (len(train) // per_step) * args.micro_batch if night is not None else len(shard) - args.micro_batch + 1
++        for s0 in range(next_offset, stop, args.micro_batch):
+             if step >= total:
+                 break
+             t0 = time.time()
+             ids, labels = collate([train.items[i][1] for i in shard[s0: s0 + args.micro_batch]], pad_id)
+-            loss, n = lm_loss_sum(model, ids.cuda(), labels.cuda(), None)
++            if night is None:
++                loss, n = lm_loss_sum(model, ids.cuda(), labels.cuda(), None)
++            else:
++                loss, n, kl_record = night.loss(ids.cuda(), labels.cuda())
+             # Mean over this node's loss tokens; the cross-node average below weights both nodes equally.
+             (loss / max(n, 1)).backward()
+             torch.cuda.synchronize()
+@@ -232,23 +276,38 @@
+                 torch.cuda.synchronize()
+             t_comm = time.time() - t_c
+             gnorm = torch.nn.utils.clip_grad_norm_(params, 1.0).item()
++            if night is not None and not math.isfinite(gnorm):
++                raise ValueError("GRADIENT_NONFINITE")
+             opt.step()
+             sched.step()
+             opt.zero_grad(set_to_none=True)
+             step += 1
++            next_offset = s0 + args.micro_batch if night is not None else 0
++            if night is not None:
++                lengths = [train.items[i][1][0].numel() for i in shard[s0: s0 + args.micro_batch]]
++                night.record_step(lengths, n)
+             dt = time.time() - t0
+             st = all_reduce_(torch.tensor([loss.item(), n, ids.numel()], device="cuda", dtype=torch.float64), world)
+             rec = {"step": step, "loss": st[0].item() / max(st[1].item(), 1), "lr": sched.get_last_lr()[0],
+                    "grad_norm": gnorm, "step_s": dt, "allreduce_ms": t_comm * 1e3,
+                    "tokens_per_s": st[2].item() / dt, "peak_gb": torch.cuda.max_memory_allocated() / 1e9}
++            if night is not None:
++                rec["rankLocalTeacherKL"] = kl_record
+             history.append(rec)
+             if step % 10 == 0 or step == 1:
+                 log(f"[train] step {step}/{total} loss {rec['loss']:.4f} lr {rec['lr']:.2e} gnorm {gnorm:.3f} "
+                     f"{dt:.1f}s/step {rec['tokens_per_s']:.0f} tok/s global, peak {rec['peak_gb']:.1f} GB")
+             if step * per_step in save_at:
+                 save(f"at-{step * per_step}", step * per_step)
++                if night is not None:
++                    full_save(f"at-{step * per_step}")
+         epoch += 1
++        next_offset = 0
+     train_s = time.time() - t_train
++    if night is not None:
++        metrics["night"] = {"recipe": recipe, "rankLocalExposure": night.counts,
++                            "runUpdates": step - run_start_step, "checkpoint": full_save("final")}
++
+ 
+     if world > 1:
+         flat = torch._utils._flatten_dense_tensors([p.data for p in params])
+--- a/nvfp4_qlora.py
++++ b/nvfp4_qlora.py
+@@ -148,6 +148,12 @@
+     def _lora(self, x, y):
+         if not self.lora_r:
+             return y
++        reference = getattr(self, "_night_reference", None)
++        if reference is not None:
++            # Fixed pre-night adapter, eval/no-grad scope owned by kl_checkpoint.
++            a, b = reference
++            h = F.linear(x, a.to(x.dtype))
++            return y + F.linear(h, b.to(x.dtype)) * self.lora_scaling
+         h = F.linear(self.lora_dropout(x), self.lora_A.to(x.dtype))
+         return y + F.linear(h, self.lora_B.to(x.dtype)) * self.lora_scaling
+ 

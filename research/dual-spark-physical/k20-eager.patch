@@ -1,0 +1,35 @@
+--- a/public_runner/hooks.py
++++ b/public_runner/hooks.py
+@@ -33,2 +33,3 @@
+-        self.stack.callback(self.inner.register_forward_pre_hook(self.begin, with_kwargs=True).remove)
+-        self.stack.callback(self.inner.register_forward_hook(self.end).remove)
++        # vLLM eager calls Gemma4Model.forward directly. Its actual decoder modules still use nn.Module.__call__.
++        self.stack.callback(self.inner.layers[0].register_forward_pre_hook(self.begin, with_kwargs=True).remove)
++        self.stack.callback(self.inner.layers[-1].register_forward_hook(self.end).remove)
+@@ -82,0 +84,4 @@
++        pos = kwargs["positions"] if "positions" in kwargs else args[0]
++        require(module is self.inner.layers[0] and pos.dtype == torch.int64
++                and torch.equal(pos, torch.arange(start, start+n, device=pos.device)),
++                "first decoder positions differ from the scheduled range")
+@@ -83,0 +89 @@
++                               first_decoder=1, decoder_positions=pos.detach().cpu().tolist(),
+@@ -87,0 +94,2 @@
++        require(module is self.inner.layers[-1] and self.steps and "last_decoder" not in self.steps[-1],
++                "missing first or duplicate last decoder")
+@@ -91,0 +100 @@
++        self.steps[-1]["last_decoder"] = len(self.inner.layers)
+@@ -178 +187,2 @@
+-        require(self.worker_uid and self.steps, "no scheduled request")
++        require(self.worker_uid and self.steps and all(step.get("last_decoder") == 30 for step in self.steps),
++                "incomplete scheduled decoder forward")
+--- a/k20_device/worker.py
++++ b/k20_device/worker.py
+@@ -2,0 +3 @@
++from types import SimpleNamespace
+@@ -38 +39,5 @@
+-            self.stack.enter_context(ring_prefill(self.inner, self.runner, ids=self.ids, nonce=self.req["nonce"],
++            # Keep the frozen ring mathematics and its independent scheduling/nonce guard.
++            # The guard must attach to a module whose __call__ is actually executed.
++            sites = SimpleNamespace(layers=self.inner.layers,
++                                    register_forward_pre_hook=self.inner.layers[0].register_forward_pre_hook)
++            self.stack.enter_context(ring_prefill(sites, self.runner, ids=self.ids, nonce=self.req["nonce"],

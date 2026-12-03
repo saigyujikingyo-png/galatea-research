@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Galatea · 对话</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <div class="page">
+    <header class="masthead">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <rect class="mark-paper" x="7" y="15" width="50" height="36" rx="6"/>
+          <path class="mark-fold" d="M10 19 L32 36 L54 19"/>
+          <circle class="mark-seal" cx="32" cy="36" r="7.5"/>
+          <path class="mark-seal-line" d="M28.4 37.2 C30.2 33.6 33.8 33.6 35.6 37.2"/>
+        </svg>
+        <div>
+          <h1 class="brand-title">Galatea</h1>
+          <p class="brand-sub">对话 · 信笺</p>
+        </div>
+      </div>
+
+      <p class="tagline">此刻说说话，或者慢慢写一封信。</p>
+
+      <div class="session-bar">
+        <p class="connection" id="connection" data-status="PENDING" role="status">
+          <span class="connection-dot" aria-hidden="true"></span>
+          <span id="connection-text">正在确认连接…</span>
+        </p>
+        <div class="session-actions">
+          <button class="button button-quiet" id="refresh-button" type="button">重新确认状态</button>
+          <button class="button button-quiet" id="logout-button" type="button" hidden>断开连接</button>
+        </div>
+        <p class="feedback session-feedback" id="session-feedback" aria-live="polite"></p>
+      </div>
+
+      <svg class="flight" viewBox="0 0 320 90" aria-hidden="true" focusable="false">
+        <path class="flight-trail" d="M6 78 C 70 70, 110 30, 176 42 S 268 66, 300 22"/>
+        <path class="flight-bird" d="M282 26 c5 -6 11 -7 16 -2 c4 -6 10 -7 15 -3 c-6 0 -11 2 -14 7 c-4 -4 -10 -5 -17 -2 z"/>
+        <path class="flight-bird flight-bird--small" d="M232 50 c3 -4 7 -4 10 -1 c3 -4 6 -4 9 -2 c-4 0 -7 1 -9 4 c-3 -2 -6 -3 -10 -1 z"/>
+      </svg>
+    </header>
+
+    <nav class="entrances" aria-label="入口">
+      <div class="tabs" role="tablist" aria-label="选择入口">
+        <button class="tab" id="tab-live" type="button" role="tab" aria-selected="true" aria-controls="live-view">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 6.5 C4 5.1 5.1 4 6.5 4 H14.5 C15.9 4 17 5.1 17 6.5 V11 C17 12.4 15.9 13.5 14.5 13.5 H9 L5.5 16.5 V13.3 C4.6 12.9 4 12 4 11 Z"/>
+            <path d="M19.5 9.5 C19.9 9.9 20 10.4 20 11 V15.5 C20 16.5 19.4 17.4 18.5 17.8 V20.5 L15.4 18 H11.5"/>
+          </svg>
+          <span>实时对话</span>
+          <span class="tab-badge" id="live-badge" hidden></span>
+        </button>
+        <button class="tab" id="tab-letters" type="button" role="tab" aria-selected="false" aria-controls="letters-view" tabindex="-1">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="3.5" y="6" width="17" height="12.5" rx="2.2"/>
+            <path d="M4.5 7.5 L12 13 L19.5 7.5"/>
+          </svg>
+          <span>信笺</span>
+        </button>
+      </div>
+    </nav>
+
+    <main class="desk" id="main" tabindex="-1">
+      <div class="view" id="live-view" role="tabpanel" aria-labelledby="tab-live" tabindex="-1">
+        <div class="primary" id="live-primary">
+          <!-- The shared session panels move into the active entrance's primary column. -->
+          <section class="sheet notice-sheet" id="notice-panel" aria-labelledby="notice-title">
+            <svg class="notice-art" viewBox="0 0 120 84" aria-hidden="true" focusable="false">
+              <rect class="art-envelope" x="10" y="20" width="100" height="58" rx="8"/>
+              <path class="art-flap" d="M12 24 L60 54 L108 24"/>
+              <path class="art-letter" d="M26 22 L26 6 L94 6 L94 22"/>
+              <path class="art-rule" d="M38 14 H82"/>
+            </svg>
+            <h2 class="sheet-title" id="notice-title" tabindex="-1">正在确认连接…</h2>
+            <p class="sheet-lead" id="notice-text">稍等片刻。</p>
+          </section>
+
+          <section class="sheet pair-sheet" id="pair-panel" aria-labelledby="pair-title" hidden>
+            <h2 class="sheet-title" id="pair-title" tabindex="-1">连上 Galatea</h2>
+            <p class="sheet-lead" id="pair-hint">输入配对码，让这个浏览器可以对话和寄信。配对码只用于这一次连接，不会保存在本机。</p>
+            <form class="pair-form" id="pair-form" method="post" novalidate>
+              <label class="field-label" for="pair-code">配对码</label>
+              <div class="pair-row">
+                <input class="field" id="pair-code" type="password" autocomplete="one-time-code" autocapitalize="off" maxlength="128" required aria-describedby="pair-hint pair-feedback">
+                <button class="button button-seal" id="pair-button" type="submit">连接</button>
+              </div>
+            </form>
+            <p class="feedback" id="pair-feedback" aria-live="polite"></p>
+          </section>
+
+        <section class="sheet live-sheet" id="live-panel" aria-labelledby="live-title" data-line="DISCONNECTED" hidden>
+          <header class="live-head">
+            <div class="live-heading">
+              <h2 class="sheet-title" id="live-title" tabindex="-1">与 <span class="peer-name" id="live-peer"></span> 的对话</h2>
+              <p class="line" id="live-line" data-status="DISCONNECTED" role="status">
+                <span class="line-knot" aria-hidden="true"></span>
+                <span id="live-line-text">线路未接通</span>
+              </p>
+            </div>
+            <button class="button button-line" id="live-connect" type="button">接通线路</button>
+          </header>
+          <p class="line-reason" id="live-reason" hidden></p>
+
+          <div class="transcript-frame">
+            <ol class="transcript" id="transcript" role="log" aria-live="polite" aria-relevant="additions" aria-label="对话记录" tabindex="0"></ol>
+            <div class="transcript-empty" id="transcript-empty">
+              <svg class="thread-art" viewBox="0 0 220 96" aria-hidden="true" focusable="false">
+                <path class="thread-line" d="M54 52 C 84 86, 128 10, 166 46"/>
+                <rect class="thread-slip" x="10" y="26" width="52" height="34" rx="9" transform="rotate(-5 36 43)"/>
+                <path class="thread-rule" d="M22 40 H48 M22 48 H40" transform="rotate(-5 36 43)"/>
+                <rect class="thread-slip thread-slip--far" x="158" y="30" width="52" height="34" rx="9" transform="rotate(6 184 47)"/>
+                <path class="thread-rule" d="M170 44 H196 M170 52 H188" transform="rotate(6 184 47)"/>
+                <circle class="thread-knot" cx="110" cy="41" r="4"/>
+              </svg>
+              <p>这里会显示本页发出和收到的完整消息。</p>
+              <p class="transcript-empty-note">消息内容只留在这个页面里，刷新或关闭后不会保留。</p>
+            </div>
+          </div>
+
+          <form class="live-compose" id="live-form" method="post" novalidate>
+            <label class="visually-hidden" for="live-text">消息内容</label>
+            <textarea class="live-input" id="live-text" rows="2" spellcheck="true" placeholder="说点什么……" aria-describedby="live-counter live-block live-shortcut"></textarea>
+            <button class="button button-seal live-send" id="live-send" type="submit">
+              <svg class="send-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 10 L16.5 3.5 L12.5 16.5 L9.6 11 Z"/></svg>
+              发送
+            </button>
+          </form>
+          <div class="live-compose-foot">
+            <p class="shortcut" id="live-shortcut">Enter 发送 · Shift + Enter 换行</p>
+            <p class="counter" id="live-counter">0 / 4096</p>
+          </div>
+          <p class="hint-note" id="live-block" data-tone="soft" hidden></p>
+          <p class="feedback" id="live-feedback" aria-live="polite"></p>
+        </section>
+        </div>
+
+        <aside class="side" aria-label="实时线路说明与发送记录">
+          <section class="side-card line-notes" aria-labelledby="line-notes-title">
+            <h2 class="side-title" id="line-notes-title">关于这条线路</h2>
+            <ul class="notes">
+              <li>「线路已接通」只表示本页与服务之间的网络连接正常，不代表对方在线、正在看或会回复。</li>
+              <li>收到的消息完整显示后，本页会向服务回报「本页已收到」；这不代表你已经读过。</li>
+              <li>单次线路最长 30 分钟。断开后不会自动重连，服务也不会重发旧消息。</li>
+              <li>发出前先在本机记下发送状态；结果不确定时不会自动重发，可以手动查询回执。</li>
+            </ul>
+          </section>
+
+          <details class="side-card live-records" id="live-records-panel">
+            <summary class="records-summary">
+              <span class="side-title">本机发送记录</span>
+              <span class="capacity" id="live-capacity"></span>
+            </summary>
+            <p class="mailbox-note">只在本机保存发送状态，不保存消息内容；记录不会被自动清除。</p>
+            <p class="block-note" id="live-records-problem" hidden></p>
+            <ol class="letters" id="live-records"></ol>
+            <p class="letters-empty records-empty" id="live-records-empty" hidden>还没有实时发送记录。</p>
+          </details>
+          <p class="visually-hidden" id="live-announcer" aria-live="polite"></p>
+        </aside>
+      </div>
+
+      <div class="view" id="letters-view" role="tabpanel" aria-labelledby="tab-letters" tabindex="-1" hidden>
+        <div class="primary" id="letters-primary">
+        <section class="sheet compose-sheet" id="compose-panel" aria-labelledby="compose-title" hidden>
+          <header class="letterhead">
+            <div>
+              <h2 class="sheet-title" id="compose-title" tabindex="-1">写一封信</h2>
+              <p class="addressee">致 <span class="addressee-name" id="recipient-name"></span></p>
+            </div>
+            <svg class="stamp-art" viewBox="0 0 64 76" aria-hidden="true" focusable="false">
+              <rect class="stamp-body" x="4" y="4" width="56" height="68" rx="2"/>
+              <rect class="stamp-face" x="11" y="11" width="42" height="54" rx="1"/>
+              <circle class="stamp-sun" cx="40" cy="26" r="7"/>
+              <path class="stamp-hill" d="M11 56 C 22 44, 32 46, 40 52 S 50 54, 53 50 L53 65 L11 65 Z"/>
+              <path class="stamp-bird" d="M18 34 c3 -3 6 -3 8 -1 c2 -3 5 -3 8 -1 c-3 0 -6 1 -8 3 c-2 -2 -5 -2 -8 -1 z"/>
+            </svg>
+          </header>
+
+          <form class="compose-form" id="compose-form" method="post" novalidate>
+            <label class="visually-hidden" for="compose-text">信的内容</label>
+            <textarea class="paper" id="compose-text" rows="9" spellcheck="true" placeholder="写下想说的话……" aria-describedby="compose-counter compose-note compose-shortcut"></textarea>
+            <div class="compose-foot">
+              <p class="signature">— <span id="sender-name"></span></p>
+              <p class="counter" id="compose-counter">0 / 4096</p>
+            </div>
+            <div class="compose-actions">
+              <p class="shortcut" id="compose-shortcut">Ctrl / ⌘ + Enter 也可以寄出</p>
+              <button class="button button-seal" id="send-button" type="submit">
+                <span class="seal-dot" aria-hidden="true"></span>寄出
+              </button>
+            </div>
+          </form>
+          <p class="compose-note" id="compose-note">寄出后，服务只是暂时收下这封信——这不代表已被阅读，也不保证会有回音。</p>
+          <p class="block-note" id="compose-block" hidden></p>
+          <p class="feedback" id="compose-feedback" aria-live="polite"></p>
+        </section>
+        </div>
+
+        <aside class="mailbox" aria-labelledby="mailbox-title">
+          <div class="mailbox-head">
+            <h2 class="mailbox-title" id="mailbox-title">寄信记录</h2>
+            <p class="capacity" id="capacity"></p>
+          </div>
+          <p class="mailbox-note">这里只在本机保存寄送状态，不保存信的内容；记录不会被自动清除。</p>
+          <p class="block-note" id="letters-problem" hidden></p>
+          <p class="visually-hidden" id="letters-announcer" aria-live="polite"></p>
+          <ol class="letters" id="letters"></ol>
+          <div class="letters-empty" id="letters-empty" hidden>
+            <svg class="empty-art" viewBox="0 0 120 70" aria-hidden="true" focusable="false">
+              <rect class="art-envelope" x="16" y="16" width="88" height="50" rx="7"/>
+              <path class="art-flap" d="M18 20 L60 46 L102 20"/>
+            </svg>
+            <p>还没有寄信记录。</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="colophon">
+      <p>这里只显示连接、线路与寄送的事实，不显示已读、在线、正在输入或正在思考之类的状态，也不会替任何一方自动回复。</p>
+    </footer>
+  </div>
+
+  <noscript><p class="noscript">这个页面需要启用 JavaScript 才能对话和寄信。</p></noscript>
+</body>
+</html>

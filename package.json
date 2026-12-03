@@ -1,0 +1,31 @@
+{
+  "name": "@companion/core",
+  "version": "0.1.0-dev.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Local authoritative memory contracts and synthetic replay for a cross-host companion",
+  "engines": {
+    "node": ">=24.16.0 <25"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.ts test/*.test.mjs",
+    "demo": "node src/replay.ts",
+    "demo:curation": "node src/curation-demo.ts",
+    "demo:retrieval": "node src/retrieval-demo.ts",
+    "demo:spark-continuous": "node src/spark-continuous-demo.ts",
+    "demo:scene": "node src/scene-demo.ts",
+    "demo:scene-authority": "node src/scene-authority-demo.ts",
+    "demo:journal": "node src/growth-journal-demo.ts",
+    "demo:training-journal": "node src/training-journal-demo.ts",
+    "research:q0:smoke": "node --max-old-space-size=256 research/q0/smoke.mjs",
+    "research:q0:prepare": "node --max-old-space-size=256 research/q0/replay.mjs --prepare",
+    "research:tj1": "node src/tj1-canary-cli.ts",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test && npm run demo && npm run demo:curation && npm run demo:retrieval && npm run demo:spark-continuous && npm run demo:scene && npm run demo:scene-authority && npm run demo:journal && npm run research:q0:smoke && npm run research:q0:prepare && npm run demo:training-journal"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "5.9.3"
+  }
+}

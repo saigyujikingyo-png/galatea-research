@@ -1,0 +1,46 @@
+Galatea Project — Copyright 2026 Kingyo
+
+The first-party code and documentation in this distribution are licensed under
+the Apache License, Version 2.0. See LICENSE. This notice identifies work the
+software can interoperate with. Copyright, attribution and license notices
+supplied by the respective authors apply to their components.
+
+Models. The experiments use Google DeepMind's Gemma 4 architecture, including
+NVIDIA's nvidia/Gemma-4-26B-A4B-NVFP4 conversion. Its publisher identifies
+revision a19cfe00be84568a6867111c9a68c9c44fdcffe6. The Galatea EdgeTower
+adapter uses the vision tower and the vision-to-language projection from the
+external checkpoint. This repository contains no third-party model weights,
+tokenizer assets, extracted vision weights or device images.
+Model card: https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4
+
+The inference and research adapters use separately installed vLLM, PyTorch,
+Hugging Face Transformers and safetensors. Experiments identify different
+NVIDIA CUTLASS and FlashInfer expert implementations. The network transport
+uses libibverbs from the rdma-core project. CUDA and NVIDIA device drivers are
+provided by the operator. Their original notices and license terms accompany
+their respective distributions.
+https://github.com/vllm-project/vllm
+https://github.com/pytorch/pytorch
+https://github.com/huggingface/transformers
+https://github.com/huggingface/safetensors
+https://github.com/NVIDIA/cutlass
+https://github.com/flashinfer-ai/flashinfer
+https://github.com/linux-rdma/rdma-core/blob/master/COPYING.md
+
+Core uses Node.js and its SQLite and cryptography interfaces. The development
+lockfile identifies TypeScript (Apache-2.0), @types/node (MIT), and
+undici-types (MIT). The synthetic TLS tests use the installed OpenSSL command
+line. Optional research and host integrations use such separately installed
+components as NumPy, PyArrow, psutil, Cordis and DeepSeek Harness. Consult the
+installed distributions for their own license and attribution information.
+These upstream projects and their trademarks belong to their respective owners.
+
+The historical CPU ASR source patch targets Step-Audio and its FunASR-derived
+frontend. Step-Audio's source tree at a52b94d85d418cd5bc736d696d310c990befbc79
+carries the Apache License 2.0. Portions of the target frontend are copyright
+Alibaba, Inc. and its affiliates. The corresponding streaming model credits
+FunASR under the MIT license. The MIT terms are in LICENSES/FunASR-MIT.txt.
+https://github.com/stepfun-ai/Step-Audio/tree/a52b94d85d418cd5bc736d696d310c990befbc79
+https://github.com/modelscope/FunASR/blob/main/LICENSE
+
+Earlier speech-research adapters reference separately distributed Qwen TTS, Fish Speech, SoundFile, librosa, fugashi, UniDic and jieba. Model weights, speaker reference recordings and third-party dictionaries are supplied separately under their providers' terms.
